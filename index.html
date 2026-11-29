@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ガチャ連数計算</title>
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+--bg:#f3f4fa;--surface:#fff;--ink:#1c2140;--sub:#5d6385;--line:#d9dcec;--accent:#4b4fd1;--accent-ink:#fff;--gold:#b87a00;--soft:#e8e9fb;--danger:#c0392b;color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#12152b;--surface:#1c2140;--ink:#eef0ff;--sub:#a3a9cf;--line:#323863;--accent:#8c90ff;--accent-ink:#12152b;--gold:#ffc94d;--soft:#272d57;--danger:#ff8a7a;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#12152b;--surface:#1c2140;--ink:#eef0ff;--sub:#a3a9cf;--line:#323863;--accent:#8c90ff;--accent-ink:#12152b;--gold:#ffc94d;--soft:#272d57;--danger:#ff8a7a;color-scheme:dark}
+*,*::before,*::after{box-sizing:inherit}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Hiragino Sans","Noto Sans JP","Yu Gothic",system-ui,sans-serif;line-height:1.6}
+main{max-width:520px;margin:0 auto;padding:20px 16px 48px}
+h1{font-size:1.35rem;margin:0 0 16px}
+h2{font-size:1rem;margin:0 0 10px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:14px}
+label{display:block;font-size:.85rem;color:var(--sub);margin:10px 0 4px}
+textarea{resize:vertical}
+.vtabs{display:flex;gap:6px;margin-bottom:14px}.vtabs button{flex:1}
+.vtabs button[aria-selected="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:700}
+.chip{display:inline-block;background:var(--soft);border-radius:999px;padding:2px 10px;margin:2px 4px 2px 0;font-size:.85rem}
+.grp{border-top:1px solid var(--line);padding-top:10px;margin-top:14px}
+.ent{display:flex;gap:8px;align-items:flex-start;font-size:.85rem;margin-top:6px}.ent button{min-height:32px;padding:0 10px;font-size:.8rem}
+input,select,textarea{width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-height:44px}
+input:focus-visible,select:focus-visible,button:focus-visible{outline:3px solid var(--accent);outline-offset:1px}
+.row{display:flex;gap:10px}.row>*{flex:1;min-width:0}
+button{font:inherit;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--ink);padding:0 14px;cursor:pointer}
+button.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:700}
+button.danger{color:var(--danger)}
+.bar{display:flex;gap:8px;margin-top:10px}.bar>button{flex:1}
+.tabs{display:flex;gap:6px;margin-bottom:12px}
+.tabs button{flex:1;padding:6px 4px;font-size:.85rem;line-height:1.3}
+.tabs button[aria-selected="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:700}
+.result{background:var(--soft);border-radius:12px;padding:14px;margin-top:14px;text-align:center}
+.big{font-size:2.6rem;font-weight:800;color:var(--gold);line-height:1.1}
+.big small{font-size:1rem;font-weight:700;margin-left:4px}
+.note{color:var(--sub);font-size:.85rem;margin:6px 0 0}
+.hint{color:var(--sub);font-size:.85rem}
+dialog{border:1px solid var(--line);border-radius:14px;background:var(--surface);color:var(--ink);width:min(92vw,420px);padding:16px}
+dialog::backdrop{background:rgba(0,0,0,.5)}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<h1>ガチャ計算・履歴</h1>
+
+<section class="card">
+  <h2>ゲーム</h2>
+  <select id="sel" aria-label="ゲームを選ぶ"></select>
+  <div class="bar">
+    <button id="add" class="primary">ゲームを追加</button>
+    <button id="edit">設定を編集</button>
+  </div>
+  <p id="info" class="note"></p>
+</section>
+
+<div class="vtabs" role="tablist">
+  <button role="tab" data-v="calc" aria-selected="true">連数計算</button>
+  <button role="tab" data-v="hist" aria-selected="false">ガチャ履歴</button>
+  <button role="tab" data-v="snap" aria-selected="false">連数の記録</button>
+</div>
+
+<section id="hist" class="card" hidden>
+  <h2>ガチャ履歴</h2>
+  <label for="h-banner">ガチャ（スケジュール）名</label>
+  <input id="h-banner" list="h-banners" maxlength="40" placeholder="例：○○ピックアップ">
+  <datalist id="h-banners"></datalist>
+  <div class="row">
+    <div><label for="h-pulls">引いた連数</label><input id="h-pulls" type="number" inputmode="numeric" min="1" step="1"></div>
+    <div><label for="h-date">日付</label><input id="h-date" type="date"></div>
+  </div>
+  <label for="h-chars">出たキャラ（「、」か改行で区切る）</label>
+  <textarea id="h-chars" rows="3" placeholder="例：キャラA、キャラB"></textarea>
+  <p id="h-err" class="note" style="color:var(--danger)"></p>
+  <div class="bar"><button id="h-add" class="primary">記録する</button></div>
+  <div id="h-list"></div>
+</section>
+
+<section id="snap" class="card" hidden>
+  <h2>連数の記録</h2>
+  <div class="row">
+    <div><label for="s-date">日付</label><input id="s-date" type="date"></div>
+    <div><label for="s-pulls">その時の連数</label><input id="s-pulls" type="number" inputmode="numeric" min="0" step="1"></div>
+  </div>
+  <label for="s-note">メモ（任意）</label>
+  <input id="s-note" type="text" maxlength="40" placeholder="例：イベント後">
+  <p id="s-err" class="note" style="color:var(--danger)"></p>
+  <div class="bar"><button id="s-add" class="primary">記録する</button></div>
+  <p class="hint">連数を空欄にすると、いまの連数を記録します。</p>
+  <div id="s-chart"></div>
+  <div id="s-list"></div>
+</section>
+
+<section id="calc" class="card" hidden>
+  <h2>いま持っているもの</h2>
+  <div id="ocr" hidden>
+    <div style="position:relative"><input id="img" type="file" accept="image/*" aria-label="スクリーンショットを選んで読み取る" style="position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;font-size:0;z-index:1">
+    <button id="imgBtn" class="primary" style="width:100%">📷 スクショから読み取る</button></div>
+    <p id="imgMsg" class="note" aria-live="polite"></p>
+  </div>
+  <div class="row">
+    <div><label for="stones" id="l-stones">石</label><input id="stones" type="number" inputmode="numeric" min="0" step="1"></div>
+    <div><label for="gacha" id="l-gacha">ガチャ石</label><input id="gacha" type="number" inputmode="numeric" min="0" step="1"></div>
+  </div>
+  <label for="tickets">チケット（連数・なければ0）</label>
+  <input id="tickets" type="number" inputmode="numeric" min="0" step="1">
+
+  <div class="tabs" role="tablist" style="margin-top:16px">
+    <button role="tab" data-m="now" aria-selected="true">今の連数</button>
+    <button role="tab" data-m="until" aria-selected="false">期日までの連数</button>
+    <button role="tab" data-m="need" aria-selected="false">必要な日数</button>
+  </div>
+
+  <div id="m-until" hidden>
+    <label for="date">いつまで</label>
+    <input id="date" type="date">
+  </div>
+  <div id="m-need" hidden>
+    <label for="goal">目標の連数</label>
+    <input id="goal" type="number" inputmode="numeric" min="1" step="1" value="100">
+  </div>
+
+  <div class="result" aria-live="polite">
+    <div id="out"></div>
+    <p id="sub" class="note"></p>
+  </div>
+  <button id="snapBtn" style="width:100%;margin-top:10px">今の連数を記録する</button>
+  <p id="snapMsg" class="note" aria-live="polite"></p>
+</section>
+
+<p class="hint">入力した内容はこの端末のブラウザに保存されます。</p>
+<p id="sync" class="hint"></p>
+</main>
+
+<dialog id="dlg">
+  <h2 id="dlgTitle">ゲームを追加</h2>
+  <label for="f-name">ゲーム名</label>
+  <input id="f-name" type="text" maxlength="40">
+  <label for="f-cost">1連に必要な石の数</label>
+  <input id="f-cost" type="number" inputmode="numeric" min="1" step="1">
+  <div class="row">
+    <div><label for="f-sn">石の呼び名</label><input id="f-sn" type="text" maxlength="12" placeholder="例：合成玉"></div>
+    <div><label for="f-gn">ガチャ石の呼び名</label><input id="f-gn" type="text" maxlength="12" placeholder="例：純正源石"></div>
+  </div>
+  <label for="f-rate">ガチャ石1個は石いくつ分？</label>
+  <input id="f-rate" type="number" inputmode="decimal" min="0" step="any" placeholder="石と同じ扱いなら1">
+  <p class="note">例：アークナイツは1連＝600、純正源石1個＝180</p>
+  <div class="row">
+    <div><label for="f-inc">貯まる石の数</label><input id="f-inc" type="number" inputmode="numeric" min="0" step="1"></div>
+    <div><label for="f-unit">単位</label><select id="f-unit"><option value="day">1日あたり</option><option value="week">1週間あたり</option></select></div>
+  </div>
+  <p id="f-err" class="note" style="color:var(--danger)"></p>
+  <div class="bar">
+    <button id="f-del" class="danger" hidden>削除</button>
+    <button id="f-cancel">キャンセル</button>
+    <button id="f-save" class="primary">保存</button>
+  </div>
+</dialog>
+
+<script>
+const KEY="gachaCalc.v1";
+let S={games:[],sel:null,mode:"now",goal:100,view:"calc",logs:[],snaps:[]};
+try{const r=localStorage.getItem(KEY);if(r){const p=JSON.parse(r);if(p&&Array.isArray(p.games))S=Object.assign(S,p)}}catch(e){}
+const $=id=>document.getElementById(id);
+const LK="gachaCalc.linked";
+let ref=null,pushTimer=null,applying=false;
+function pj(){return JSON.stringify({g:S.games,l:S.logs,s:S.snaps})}
+let lastP=pj();
+function setSync(t){const el=document.getElementById("sync");if(el)el.textContent=t}
+const save=()=>{
+  const p=pj();
+  if(p!==lastP){lastP=p;S.updatedAt=Date.now();schedulePush()}
+  try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
+};
+function schedulePush(){
+  if(!ref||applying)return;
+  clearTimeout(pushTimer);setSync("同期中…");
+  pushTimer=setTimeout(pushNow,1000);
+}
+async function pushNow(){
+  if(!ref)return;
+  clearTimeout(pushTimer);
+  if(!S.updatedAt)S.updatedAt=Date.now();
+  try{await ref.set({games:S.games,logs:S.logs,snaps:S.snaps,updatedAt:S.updatedAt});setSync("同期済み（他の端末と共有中）")}
+  catch(e){setSync("同期に失敗しました。この端末には保存されています")}
+}
+const cur=()=>S.games.find(g=>g.id===S.sel)||null;
+const num=v=>{const n=Math.floor(Number(v));return isFinite(n)&&n>0?n:0};
+const fmt=n=>n.toLocaleString("ja-JP");
+const day0=d=>{const x=new Date(d);x.setHours(0,0,0,0);return x};
+const dstr=d=>d.toLocaleDateString("ja-JP",{year:"numeric",month:"long",day:"numeric",weekday:"short"});
+const iso=d=>{const x=new Date(d);return x.getFullYear()+"-"+String(x.getMonth()+1).padStart(2,"0")+"-"+String(x.getDate()).padStart(2,"0")};
+const esc=s=>s.replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+function renderSel(){
+  const el=$("sel");
+  el.innerHTML=S.games.length?S.games.map(g=>`<option value="${g.id}">${esc(g.name)}</option>`).join(""):`<option value="">まだゲームがありません</option>`;
+  if(cur())el.value=S.sel;
+  $("edit").disabled=!cur();
+  const g=cur();
+  setView();
+  if(!g){$("info").textContent="「ゲームを追加」から、1連の石数と貯まる石数を登録してください。";return}
+  $("info").textContent=`1連 ${fmt(g.cost)}${sn(g)} ／ ${g.unit==="week"?"1週間":"1日"}で ${fmt(g.inc)}${sn(g)}${rt(g)!==1?` ／ ${gn(g)}1個＝${fmt(rt(g))}${sn(g)}`:""}`;
+  $("l-stones").textContent=sn(g);
+  $("l-gacha").textContent=rt(g)!==1?`${gn(g)}（1個＝${fmt(rt(g))}${sn(g)}）`:gn(g);
+  $("stones").value=g.stones||"";$("gacha").value=g.gacha||"";$("tickets").value=g.tickets||"";
+  $("goal").value=S.goal;
+  if(!$("date").value)$("date").value=iso(new Date(Date.now()+30*864e5));
+  if(!$("h-date").value)$("h-date").value=iso(new Date());
+  calc();
+}
+
+const sn=g=>g.sn||"石",gn=g=>g.gn||"ガチャ石",rt=g=>g.rate>0?g.rate:1;
+function gained(g,days){return g.unit==="week"?Math.floor(days/7)*g.inc:days*g.inc}
+
+function calc(){
+  const g=cur();if(!g)return;
+  g.stones=num($("stones").value);g.gacha=num($("gacha").value);g.tickets=num($("tickets").value);
+  S.goal=num($("goal").value)||1;save();
+  const have=Math.floor(g.stones+g.gacha*rt(g)+1e-9),out=$("out"),sub=$("sub");
+  const unitTxt=g.unit==="week"?"週":"日";
+  if(S.mode==="now"){
+    const n=Math.floor(have/g.cost)+g.tickets;
+    out.innerHTML=`<div class="big">${fmt(n)}<small>連</small></div>`;
+    sub.textContent=`${sn(g)}換算 ${fmt(have)} ÷ ${fmt(g.cost)}${g.tickets?` ＋ チケット ${fmt(g.tickets)}連`:""}　あと ${fmt(g.cost-have%g.cost)}${sn(g)}で次の1連`;
+  }else if(S.mode==="until"){
+    const t=$("date").value?day0($("date").value+"T00:00"):null;
+    if(!t){out.textContent="日付を選んでください";sub.textContent="";return}
+    const days=Math.round((t-day0(new Date()))/864e5);
+    if(days<0){out.textContent="今日より後の日付を選んでください";sub.textContent="";return}
+    const add=gained(g,days),total=have+add,n=Math.floor(total/g.cost)+g.tickets;
+    out.innerHTML=`<div class="big">${fmt(n)}<small>連</small></div>`;
+    sub.textContent=`${dstr(t)}（${days}日後）まで　貯まる${sn(g)} ＋${fmt(add)}　合計 ${fmt(total)}${sn(g)}${g.unit==="week"?"　※週は満1週ごとに加算":""}`;
+  }else{
+    const need=Math.max(0,(S.goal-g.tickets)*g.cost-have);
+    if(need===0){out.innerHTML=`<div class="big">0<small>日</small></div>`;sub.textContent=`${fmt(S.goal)}連は今すぐ引けます`;return}
+    if(!g.inc){out.textContent="貯まる石が0のため計算できません";sub.textContent="設定を編集して石の数を入力してください";return}
+    const days=g.unit==="week"?Math.ceil(need/g.inc)*7:Math.ceil(need/g.inc);
+    const d=new Date(day0(new Date()).getTime()+days*864e5);
+    out.innerHTML=`<div class="big">${fmt(days)}<small>日</small></div>`;
+    sub.textContent=`${fmt(S.goal)}連まであと ${fmt(need)}${sn(g)}　到達日 ${dstr(d)}（${g.unit==="week"?"週":"日"}ごと ${fmt(g.inc)}${sn(g)}）`;
+  }
+}
+
+document.querySelectorAll(".tabs button").forEach(b=>b.onclick=()=>{
+  S.mode=b.dataset.m;save();setMode();calc();
+});
+function setMode(){
+  document.querySelectorAll(".tabs button").forEach(b=>b.setAttribute("aria-selected",b.dataset.m===S.mode));
+  $("m-until").hidden=S.mode!=="until";$("m-need").hidden=S.mode!=="need";
+}
+["stones","gacha","tickets","date","goal"].forEach(id=>$(id).addEventListener("input",calc));
+$("sel").onchange=e=>{S.sel=e.target.value;save();renderSel()};
+
+let editing=null;
+function openDlg(g){
+  editing=g;
+  $("dlgTitle").textContent=g?"設定を編集":"ゲームを追加";
+  $("f-name").value=g?g.name:"";$("f-cost").value=g?g.cost:"";$("f-inc").value=g?g.inc:"";$("f-unit").value=g?g.unit:"day";
+  $("f-sn").value=g?g.sn||"":"";$("f-gn").value=g?g.gn||"":"";$("f-rate").value=g?rt(g):1;
+  $("f-del").hidden=!g;delete $("f-del").dataset.arm;$("f-del").textContent="削除";$("f-err").textContent="";
+  $("dlg").showModal();
+}
+$("add").onclick=()=>openDlg(null);
+$("edit").onclick=()=>openDlg(cur());
+$("f-cancel").onclick=()=>$("dlg").close();
+$("f-save").onclick=()=>{
+  const name=$("f-name").value.trim(),cost=num($("f-cost").value),inc=num($("f-inc").value),unit=$("f-unit").value,sn=$("f-sn").value.trim(),gn=$("f-gn").value.trim(),r=Number($("f-rate").value),rate=r>0?r:1;
+  if(!name){$("f-err").textContent="ゲーム名を入力してください";return}
+  if(!cost){$("f-err").textContent="1連に必要な石の数を1以上で入力してください";return}
+  if(editing){Object.assign(editing,{name,cost,inc,unit,sn,gn,rate})}
+  else{const g={id:"g"+Date.now(),name,cost,inc,unit,sn,gn,rate,stones:0,gacha:0,tickets:0};S.games.push(g);S.sel=g.id}
+  save();$("dlg").close();renderSel();
+};
+$("f-del").onclick=()=>{
+  if(!editing)return;
+  if(!$("f-del").dataset.arm){$("f-del").dataset.arm="1";$("f-del").textContent="本当に削除する";return}
+  S.snaps=S.snaps.filter(s=>s.gid!==editing.id);S.logs=S.logs.filter(l=>l.gid!==editing.id);S.games=S.games.filter(g=>g!==editing);S.sel=S.games[0]?S.games[0].id:null;
+  save();$("dlg").close();renderSel();
+};
+
+function setView(){
+  document.querySelectorAll(".vtabs button").forEach(b=>b.setAttribute("aria-selected",b.dataset.v===S.view));
+  $("calc").hidden=!cur()||S.view!=="calc";$("hist").hidden=!cur()||S.view!=="hist";
+  $("snap").hidden=!cur()||S.view!=="snap";
+  if(S.view==="hist"&&cur())renderHist();
+  if(S.view==="snap"&&cur())renderSnap();
+}
+const parseChars=t=>t.split(/[、,，\n]+/).map(s=>s.trim()).filter(Boolean);
+function renderHist(){
+  const g=cur();if(!g)return;
+  const L=S.logs.filter(l=>l.gid===g.id),by={};
+  L.forEach(l=>(by[l.banner]=by[l.banner]||[]).push(l));
+  $("h-banners").innerHTML=Object.keys(by).map(b=>`<option value="${esc(b)}">`).join("");
+  const last=n=>Math.max(...by[n].map(x=>x.t));
+  const names=Object.keys(by).sort((a,b)=>last(b)-last(a));
+  $("h-list").innerHTML=names.length?names.map(n=>{
+    const es=by[n].slice().sort((a,b)=>b.t-a.t),cnt={};
+    const total=es.reduce((s,e)=>s+e.pulls,0);
+    es.forEach(e=>e.chars.forEach(c=>cnt[c]=(cnt[c]||0)+1));
+    const kinds=Object.values(cnt).reduce((a,b)=>a+b,0);
+    const chips=Object.entries(cnt).map(([c,k])=>`<span class="chip">${esc(c)}${k>1?" ×"+k:""}</span>`).join("")||`<span class="hint">まだ出ていません</span>`;
+    return `<div class="grp"><strong>${esc(n)}</strong><div class="hint">計 ${fmt(total)}連・${kinds}体</div><div>${chips}</div>`+
+      es.map(e=>`<div class="ent"><span style="flex:1">${e.date?esc(e.date)+" ":""}${fmt(e.pulls)}連${e.chars.length?"："+esc(e.chars.join("、")):""}</span><button data-del="${e.id}">削除</button></div>`).join("")+`</div>`;
+  }).join(""):`<p class="hint">まだ記録がありません。</p>`;
+}
+$("h-add").onclick=()=>{
+  const g=cur(),b=$("h-banner").value.trim(),p=num($("h-pulls").value);
+  if(!g)return;
+  if(!b){$("h-err").textContent="ガチャ名を入力してください";return}
+  if(!p){$("h-err").textContent="連数を1以上で入力してください";return}
+  S.logs.push({id:"l"+Date.now(),gid:g.id,banner:b,date:$("h-date").value,pulls:p,chars:parseChars($("h-chars").value),t:Date.now()});
+  $("h-pulls").value="";$("h-chars").value="";$("h-err").textContent="";save();renderHist();
+};
+$("h-list").onclick=e=>{
+  const b=e.target.closest("[data-del]");if(!b)return;
+  if(!b.dataset.arm){b.dataset.arm="1";b.textContent="本当に削除";return}
+  S.logs=S.logs.filter(l=>l.id!==b.dataset.del);save();renderHist();
+};
+const nowPulls=g=>Math.floor(Math.floor(g.stones+g.gacha*rt(g)+1e-9)/g.cost)+g.tickets;
+function addSnap(g,date,pulls,note){
+  S.snaps.push({id:"s"+Date.now(),t:Date.now(),gid:g.id,date,pulls,note:note||""});save();
+}
+function renderSnap(){
+  const g=cur();if(!g)return;
+  if(!$("s-date").value)$("s-date").value=iso(new Date());
+  $("s-pulls").placeholder=`空欄なら今の連数（${fmt(nowPulls(g))}連）`;
+  const L=S.snaps.filter(s=>s.gid===g.id).sort((a,b)=>a.date===b.date?(a.t||0)-(b.t||0):a.date<b.date?-1:1);
+  let svg="";
+  if(L.length>=2){
+    const W=320,H=140,P=24,xs=L.map(s=>Date.parse(s.date+"T00:00")),mn=xs[0],mx=xs[xs.length-1];
+    const ymax=Math.max(...L.map(s=>s.pulls),1);
+    const X=t=>P+(mx===mn?0:(t-mn)/(mx-mn))*(W-2*P),Y=v=>H-P-(v/ymax)*(H-2*P);
+    const pts=L.map((s,i)=>[X(xs[i]).toFixed(1),Y(s.pulls).toFixed(1)]);
+    svg=`<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="連数の推移" style="margin-top:14px"><polyline points="${pts.map(p=>p.join(",")).join(" ")}" fill="none" stroke="var(--accent)" stroke-width="2"/>${pts.map(p=>`<circle cx="${p[0]}" cy="${p[1]}" r="3.5" fill="var(--accent)"/>`).join("")}<text x="${P}" y="12" font-size="10" fill="var(--sub)">最大 ${fmt(ymax)}連</text><text x="${P}" y="${H-6}" font-size="10" fill="var(--sub)">${L[0].date}</text><text x="${W-P}" y="${H-6}" font-size="10" fill="var(--sub)" text-anchor="end">${L[L.length-1].date}</text></svg>`;
+  }
+  $("s-chart").innerHTML=svg;
+  $("s-list").innerHTML=L.length?L.map((s,i)=>{
+    const d=i?s.pulls-L[i-1].pulls:null;
+    return `<div class="ent"><span style="flex:1">${esc(s.date)}　<strong>${fmt(s.pulls)}連</strong>${d!==null?` <span class="hint">(${d>=0?"+":""}${fmt(d)})</span>`:""}${s.note?`　${esc(s.note)}`:""}</span><button data-sdel="${s.id}">削除</button></div>`;
+  }).reverse().join(""):`<p class="hint">まだ記録がありません。</p>`;
+}
+$("s-add").onclick=()=>{
+  const g=cur();if(!g)return;
+  const d=$("s-date").value,raw=$("s-pulls").value.trim();
+  if(!d){$("s-err").textContent="日付を入力してください";return}
+  addSnap(g,d,raw===""?nowPulls(g):num(raw),$("s-note").value.trim());
+  $("s-pulls").value="";$("s-note").value="";$("s-err").textContent="";renderSnap();
+};
+$("s-list").onclick=e=>{
+  const b=e.target.closest("[data-sdel]");if(!b)return;
+  if(!b.dataset.arm){b.dataset.arm="1";b.textContent="本当に削除";return}
+  S.snaps=S.snaps.filter(s=>s.id!==b.dataset.sdel);save();renderSnap();
+};
+$("snapBtn").onclick=()=>{
+  const g=cur();if(!g)return;
+  calc();const d=iso(new Date()),p=nowPulls(g);addSnap(g,d,p,"");
+  $("snapMsg").textContent=`${d} に ${fmt(p)}連 を記録しました（「連数の記録」タブで確認できます）`;
+};
+(async()=>{
+  try{
+    const sample=await claude.use("sample");
+    if(!sample)return;
+    const lim=await sample.limits();
+    if(!lim||!lim.images)return;
+    
+    $("ocr").hidden=false;
+    
+    const WAIT="画像を選んでください…";
+    $("img").addEventListener("click",()=>{
+      $("imgMsg").textContent=WAIT;
+      setTimeout(()=>{if($("imgMsg").textContent===WAIT)$("imgMsg").textContent="選択画面が開かない場合、この環境ではファイル選択が使えない可能性があります。ブラウザで開くか、チャットにスクリーンショットを送ってください。"},4000);
+    });
+    $("img").onchange=async e=>{
+      const f=e.target.files[0];e.target.value="";
+      const g=cur(),msg=$("imgMsg");
+      if(!f||!g)return;
+      msg.textContent="読み取り中…";$("imgBtn").disabled=true;$("img").disabled=true;
+      try{
+        const r=await sample.json(`これは「${g.name}」のゲーム画面のスクリーンショットです。所持数を読み取ってください。\n- stones: 「${sn(g)}」の所持数（1連に必要なのはこの通貨${fmt(g.cost)}個）\n- gacha: 「${gn(g)}」の所持数${rt(g)!==1?`（1個は${sn(g)}${fmt(rt(g))}個分の価値があり、${sn(g)}より価値が${rt(g)>1?"高い":"低い"}）`:""}\n- tickets: ガチャのチケット（引換券）の枚数\n画面に複数の通貨がある場合は、上の価値の関係を手がかりに、どの通貨がどの項目かを判断する。画面にない項目や読み取れない項目は value を null。桁区切りは除いた整数で。label には画面上の通貨名を入れる。JSONのみ返す: {"stones":{"label":文字列かnull,"value":数値かnull},"gacha":{"label":文字列かnull,"value":数値かnull},"tickets":{"label":文字列かnull,"value":数値かnull}}`,{images:[f],cache:false});
+        const v=k=>r&&r[k]&&Number.isFinite(r[k].value)&&r[k].value>=0?Math.floor(r[k].value):null,lb=k=>(r&&r[k]&&r[k].label)||"?";
+        const a=v("stones"),b=v("gacha"),c=v("tickets");
+        if(a===null&&b===null&&c===null){msg.textContent="数字を読み取れませんでした。別の画像で試してください。";return}
+        if(a!==null)$("stones").value=a;
+        if(b!==null)$("gacha").value=b;
+        if(c!==null)$("tickets").value=c;
+        S.mode="now";setMode();calc();
+        const got=[a!==null?`${sn(g)}欄←画面の「${lb("stones")}」${fmt(a)}`:null,b!==null?`${gn(g)}欄←画面の「${lb("gacha")}」${fmt(b)}`:null,c!==null?`チケット欄←「${lb("tickets")}」${fmt(c)}`:null].filter(Boolean).join("、");
+        msg.textContent=`読み取り結果：${got}。読み取れなかった項目は変更していません。数字が合っているか確認してください。`;
+      }catch(err){
+        const m={not_granted:"Claudeの利用が許可されていません",rate_limited:"利用回数の上限です。しばらくしてから試してください",image_rejected:"画像を読み込めませんでした。別のファイルで試してください"};
+        msg.textContent=m[err&&err.code]||"読み取りに失敗しました。もう一度試してください。";
+      }finally{$("imgBtn").disabled=false;$("img").disabled=false}
+    };
+  }catch(e){}
+})();
+document.querySelectorAll(".vtabs button").forEach(b=>b.onclick=()=>{S.view=b.dataset.v;save();setView()});
+if(!cur()&&S.games[0])S.sel=S.games[0].id;
+const uni=(a,b)=>{const m=new Map();(a||[]).concat(b||[]).forEach(x=>m.set(x.id,x));return[...m.values()]};
+function applyRemote(r,note){
+  applying=true;
+  S.games=r.games||[];S.logs=r.logs||[];S.snaps=r.snaps||[];S.updatedAt=r.updatedAt||0;
+  if(!cur())S.sel=S.games[0]?S.games[0].id:null;
+  lastP=pj();
+  try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
+  applying=false;
+  renderSel();setSync(note);
+}
+(async()=>{
+  try{
+    const db=await claude.use("db"),user=await claude.use("user");
+    if(!db||!user){setSync("ログインすると、他の端末と同期できます");return}
+    const id=await user.id();
+    ref=db.collection("data/users/"+id).doc("gacha");
+    let first=true;
+    ref.onSnapshot(snap=>{
+      if(snap.metadata&&snap.metadata.hasPendingWrites)return;
+      const r=snap.exists?snap.data():null;
+      const mine=S.games.length||S.logs.length||S.snaps.length;
+      const isFirst=first;first=false;
+      if(isFirst){
+        let linked=false;try{linked=!!localStorage.getItem(LK);localStorage.setItem(LK,"1")}catch(e){}
+        if(r&&!linked&&mine){
+          applyRemote({games:uni(r.games,S.games),logs:uni(r.logs,S.logs),snaps:uni(r.snaps,S.snaps),updatedAt:Date.now()},"他の端末のデータと統合しました");
+          pushNow();return;
+        }
+      }
+      if(r&&(r.updatedAt||0)>(S.updatedAt||0)){applyRemote(r,"同期済み（他の端末の更新を反映しました）");return}
+      if(isFirst){
+        if(mine&&(!r||(S.updatedAt||0)>(r.updatedAt||0)))pushNow();
+        else setSync("同期済み（他の端末と共有中）");
+      }
+    },e=>setSync("同期できません（"+((e&&e.code)||"エラー")+"）"));
+  }catch(e){setSync("同期を利用できません")}
+})();
+setMode();renderSel();
+</script>
+</body>
+</html>
